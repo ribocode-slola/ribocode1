@@ -680,6 +680,47 @@ The app header version text is read directly from `package.json` in `src/compone
 
 The [GitHub Pages PWA](https://ribocode-slola.github.io/ribocode1/) is where users run and install Ribocode. The upstream [GitHub Releases page](https://github.com/ribocode-slola/ribocode1/releases) records versioned source snapshots and release notes; publishing a GitHub Release does not deploy the PWA.
 
+#### Protection and release authority
+
+The required policy is safety by default, with a transparent review override for
+the designated maintainer, @agdturner:
+
+- Keep protection for `main` active, require pull-request review and passing
+  status checks, and prevent force pushes and deletion. Required check names
+  must match jobs in an enabled pull-request workflow; restore missing workflows
+  before requiring their checks.
+- Limit the ruleset bypass list to @agdturner, rather than granting a blanket
+  admin or write-role bypass. A review bypass is not permission to skip checks.
+- Only @agdturner is authorized to deploy the official PWA, create or change
+  official tags, or publish official releases. The release workflow may publish
+  on the maintainer's behalf after an authorized tag push.
+- Restrict tag creation, updates, and deletion, and writes to the `gh-pages`
+  deployment branch, to that maintainer through rulesets. Keep the Pages
+  environment limited to `gh-pages`.
+
+These are configuration requirements, not controls enforced by this document.
+Tag rules do not restrict manual release publication on existing tags, and other
+repository admins can change rulesets. Exclusive release authority therefore
+also requires reviewing repository roles and any installed apps or automation
+with write access; retaining other admins is not a technical guarantee that
+only the designated maintainer can release.
+
+#### Review-bypass record and minimum checks
+
+When bypassing review, record the reason, source commit SHA, and check results
+in the PR before merging. For a release, also include the reason and results in
+the matching changelog entry so the release workflow copies them into the
+published release notes. For a manual release, include them in its notes.
+
+Run `npm run test:pr` on the final source changes before merging, and verify
+that `package.json`, `package-lock.json`, and the matching changelog version
+agree. Before deploying, tagging, or publishing, run `npm run release:check`
+from the clean merged source checkout described below. Record the command
+results and commit SHA; if a minimum check fails or has not run, stop rather
+than treating a review bypass as a check waiver.
+
+#### Release steps
+
 In the Ribocode root repository (not `packages/molstar`), keep `origin` pointed at your fork and use `upstream` for the shared repository. If `upstream` is not configured, add it and verify both remotes:
 
 ```sh
