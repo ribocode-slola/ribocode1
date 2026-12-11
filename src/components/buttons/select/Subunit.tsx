@@ -48,8 +48,9 @@ const SubunitSelectButton: React.FC<SubunitSelectButtonProps> = ({
 }) => (
         <GenericSelectButton
             label={label || 'Select'}
-            options={RibosomeSubunitTypes}
-            selected={selectedSubunit || ''}
+            options={RibosomeSubunitTypes.filter(option => option !== 'All')}
+            selected={selectedSubunit === 'All' ? '' : selectedSubunit || ''}
+            placeholder="Select a subunit..."
             onSelect={(value: string) => onSelect(value as RibosomeSubunitType)}
             disabled={disabled}
             id={id ?? selectIdSuffix}

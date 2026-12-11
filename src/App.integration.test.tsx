@@ -972,6 +972,54 @@ describe('App integration: AlignedTo and Aligned loading', () => {
     }, { timeout: 5000 });
   }, 10000);
 
+  it('restores legacy All selections as unselected and clears their subunit effects', async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByRole('banner')).toBeInTheDocument());
+    const onSessionLoaded = (globalThis as any).__onSessionLoaded as (session: any, files: Record<string, File>) => Promise<void>;
+    const getSessionState = () => (globalThis as any).__getSessionState();
+    const files = { '4ug0.cif': loadTestFile('4ug0.cif'), '6xu8.cif': loadTestFile('6xu8.cif') };
+    const session = {
+      viewerA: { moleculeAlignedTo: { filename: '4ug0.cif' } },
+      viewerB: { moleculeAligned: { filename: '6xu8.cif' } },
+      uiState: {
+        selections: { alignedTo: { subunit: 'All' }, aligned: { subunit: 'Small' } },
+        highlights: { alignedTo: { subunit: true }, aligned: { subunit: true } },
+        inspectByViewer: {
+          viewerA: { alignedTo: { subunit: true }, aligned: { subunit: true } },
+          viewerB: { alignedTo: { subunit: true }, aligned: { subunit: true } },
+        },
+      },
+    };
+    await onSessionLoaded(session, files);
+    fireEvent.click(document.getElementById('viewer-column-A-select-zoom-controls-toggle-btn')!);
+    fireEvent.click(document.getElementById('viewer-column-A-alignedto-subunit-controls-toggle-btn')!);
+    fireEvent.click(document.getElementById('viewer-column-B-select-zoom-controls-toggle-btn')!);
+    fireEvent.click(document.getElementById('viewer-column-B-aligned-subunit-controls-toggle-btn')!);
+    await waitFor(() => {
+      expect(document.getElementById('viewer-column-A-alignedto-subunit-select')).toHaveValue('');
+      expect(document.getElementById('viewer-column-B-aligned-subunit-select')).toHaveValue('Small');
+      for (const action of ['zoom', 'highlight', 'inspect']) {
+        expect(document.getElementById(`viewer-column-A-alignedto-${action}-subunit-btn`)).toBeDisabled();
+      }
+      const state = getSessionState().uiState;
+      expect(state.highlights.alignedTo.subunit).toBe(false);
+      expect(state.inspectByViewer.viewerA.alignedTo.subunit).toBe(false);
+      expect(state.inspectByViewer.viewerB.alignedTo.subunit).toBe(false);
+      expect(state.highlights.aligned.subunit).toBe(true);
+      expect(state.inspectByViewer.viewerB.aligned.subunit).toBe(true);
+    });
+    fireEvent.change(document.getElementById('viewer-column-A-alignedto-subunit-select')!, { target: { value: 'Large' } });
+    await waitFor(() => {
+      expect(document.getElementById('viewer-column-A-alignedto-zoom-subunit-btn')).not.toBeDisabled();
+      expect(getSessionState().uiState.selections.alignedTo.subunit).toBe('Large');
+    });
+    await onSessionLoaded({ ...session, uiState: { selections: { alignedTo: {}, aligned: {} } } }, files);
+    await waitFor(() => {
+      expect(getSessionState().uiState.selections.alignedTo.subunit).toBe('All');
+      expect(getSessionState().uiState.selections.aligned.subunit).toBe('All');
+    });
+  }, 15000);
+
   it('gates Column A AlignedTo residue inspect by AlignedTo visibility, not Aligned visibility (regression)', async () => {
     render(<App />);
     await waitFor(() => expect(screen.getByRole('banner')).toBeInTheDocument());
@@ -1059,6 +1107,7 @@ describe('App integration: AlignedTo and Aligned loading', () => {
       open: false, stops: [{ motions: ['vertical', 'fly'], seconds: 24 }],
       exportSettings: { resolution: 'very-high', fps: 24 },
     });
+
     fireEvent.click(screen.getByRole('button', { name: 'Movie', exact: true } as any));
     expect(await screen.findByLabelText('Stop 1 duration (seconds)')).toHaveValue('24');
     expect(screen.getByLabelText('Export resolution')).toHaveValue('very-high');
@@ -1075,6 +1124,25 @@ describe('App integration: AlignedTo and Aligned loading', () => {
       { '4ug0.cif': loadTestFile('4ug0.cif'), '6xu8.cif': loadTestFile('6xu8.cif') });
     expect(await screen.findByLabelText('Export resolution')).toHaveValue('standard');
     expect(screen.getByLabelText('Frame rate')).toHaveValue('12');
+  });
+
+  it('restores subunit overrides separately for each dataset and clears them for older sessions', async () => {
+    render(<App />);
+    await waitFor(() => expect(screen.getByRole('banner')).toBeInTheDocument());
+    const load = (globalThis as any).__onSessionLoaded as (session: unknown, files: Record<string, File>) => Promise<void>;
+    const files = { '4ug0.cif': loadTestFile('4ug0.cif'), '6xu8.cif': loadTestFile('6xu8.cif') };
+    const session = {
+      viewerA: { moleculeAlignedTo: { filename: '4ug0.cif' } },
+      viewerB: { moleculeAligned: { filename: '6xu8.cif' } },
+      uiState: { subunitOverrides: {
+        alignedTo: [{ chainId: 'A', assignment: 'Large' }],
+        aligned: [{ chainId: 'A', assignment: 'Small' }],
+      } },
+    };
+    await act(async () => load(session, files));
+    await waitFor(() => expect((globalThis as any).__getSessionState().uiState.subunitOverrides).toEqual(session.uiState.subunitOverrides));
+    await act(async () => load({ ...session, uiState: {} }, files));
+    await waitFor(() => expect((globalThis as any).__getSessionState().uiState.subunitOverrides).toEqual({ alignedTo: [], aligned: [] }));
   });
 
   it('does not mirror inspect to a hidden dataset in the opposite viewer (regression)', async () => {

@@ -11,7 +11,7 @@
 import { useEffect, useRef } from 'react';
 import { getChainInfo } from '../utils/chain';
 import { RpNameLookupBySpecies } from '../utils/rpNameTable';
-import { getSubunitToChainIds } from '../utils/subunit';
+import { getSubunitToChainIds, type SubunitEvidence, type SubunitOverrides } from '../utils/subunit';
 
 /**
  * Custom hook to update chain info and subunit-to-chain mapping for a Mol* structure.
@@ -37,7 +37,9 @@ export function useUpdateChainInfo(
   onUniprotAccessionsDiscovered?: (accessions: Iterable<string>) => void,
   showUniprotAccessionInChainLabels = true,
   chainToUniprotOverride?: Map<string, string>,
-  chainToMoleculeNameOverride?: Map<string, string>
+  chainToMoleculeNameOverride?: Map<string, string>,
+  subunitOverrides?: SubunitOverrides,
+  setSubunitEvidence?: React.Dispatch<React.SetStateAction<SubunitEvidence[]>>
 ) {
   const lastLoggedSummaryRef = useRef<string>('');
   const lastDiscoveredAccessionsKeyRef = useRef<string>('');
@@ -73,7 +75,8 @@ export function useUpdateChainInfo(
 
       // Build subunit-to-chain mapping from structure chain IDs and keep it aligned
       // with the currently available chain labels.
-      const inferredResult = getSubunitToChainIds(structureObj);
+      const inferredResult = getSubunitToChainIds(structureObj, { chainToUniprot, rpNameLookup, overrides: subunitOverrides });
+      setSubunitEvidence?.(previous => JSON.stringify(previous) === JSON.stringify(inferredResult.evidence) ? previous : inferredResult.evidence);
       const inferred = inferredResult.subunitToChainIds;
       const subunitToChainIds = new Map<string, Set<string>>([
         ['All', new Set<string>()],
@@ -169,5 +172,5 @@ export function useUpdateChainInfo(
       console.warn(`[useUpdateChainInfo][${label}] failed:`, err);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pluginRef, structureRef, molstar, setChainInfo, setSubunitToChainIds, label, rpNameLookup, geneNameLookup, onUniprotAccessionsDiscovered, showUniprotAccessionInChainLabels, chainToUniprotOverride, chainToMoleculeNameOverride]);
+  }, [pluginRef, structureRef, molstar, setChainInfo, setSubunitToChainIds, label, rpNameLookup, geneNameLookup, onUniprotAccessionsDiscovered, showUniprotAccessionInChainLabels, chainToUniprotOverride, chainToMoleculeNameOverride, subunitOverrides, setSubunitEvidence]);
 }

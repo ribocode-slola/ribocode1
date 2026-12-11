@@ -16,6 +16,7 @@ Welcome to the Ribocode Developer Guide!
 - [Re-alignment Implementation Notes](#re-alignment-implementation-notes)
 - [Molstar](#molstar)
 - [UniProt Lookups and Chain Labels](#uniprot-lookups-and-chain-labels)
+- [Subunit inference and overrides](#subunit-inference-and-overrides)
 - [Highlighting and Selection Colouring](#highlighting-and-selection-colouring)
 - [Inspection and Mol* Focus](#inspection-and-mol-focus)
 - [Documentation](#documentation)
@@ -421,6 +422,12 @@ errors. For regressions, see
 [`uniprot.test.ts`](../src/utils/uniprot.test.ts),
 [`rpNameTable.test.ts`](../src/utils/rpNameTable.test.ts), and
 [`uniprot-reference-filter.e2e.spec.ts`](../e2e/uniprot-reference-filter.e2e.spec.ts).
+
+## Subunit inference and overrides
+
+`src/utils/subunit.ts` classifies author chain IDs using mmCIF entity descriptions and, where a species-specific mapping is available, UniProt ribosomal protein families. Conflicting or insufficient evidence is placed in the existing `Other` bucket; chain-ID prefixes are not used. L41 / eL41 is deliberately left unresolved due to its documented subunit-location exception. `useUpdateChainInfo` derives the shared mapping and evidence for each dataset, and `SubunitReview` exposes per-chain overrides. Those overrides must be applied to the mapping used by all selection and alignment controls, not just displayed in the review panel.
+
+Both session save paths store overrides as chain-ID/assignment pairs under `uiState.subunitOverrides`, separately for AlignedTo and Aligned. Missing fields in older sessions reset to automatic inference. Manual file loading clears the appropriate overrides on success; the review controls are disabled during loading so edits cannot race with that reset.
 
 ## Highlighting and Selection Colouring
 

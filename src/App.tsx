@@ -46,6 +46,8 @@ import { useSubunitState } from './hooks/useSubunitState';
 import { allowedRepresentationTypes, AllowedRepresentationType } from './types/ribocode';
 import GeneralControls from './components/GeneralControls';
 import ComparisonTour from './components/ComparisonTour';
+import SubunitReview from './components/SubunitReview';
+import { restoreSubunitOverrides, serializeSubunitOverrides, type SubunitAssignment, type SubunitEvidence, type SubunitOverrides } from './utils/subunit';
 import { restoreTourStopPlans, type TourStopPlan } from './utils/comparisonTour';
 import { DEFAULT_MOVIE_EXPORT_SETTINGS, restoreMovieExportSettings, type MovieExportSettings } from './utils/comparisonMovieSettings';
 import { ViewerState } from './components/RibocodeViewer';
@@ -134,6 +136,10 @@ interface ResidueRealignDebugStatus {
 }
 
 interface SessionUiState {
+    subunitOverrides?: {
+        alignedTo?: Array<{ chainId: string; assignment: SubunitAssignment }>;
+        aligned?: Array<{ chainId: string; assignment: SubunitAssignment }>;
+    };
     movie?: {
         open?: boolean;
         stops?: TourStopPlan[];
@@ -927,6 +933,7 @@ function getSelectedSubunitChainIds(
     subunitToChainIds: Map<string, Set<string>>,
     selectedSubunit: string
 ): string[] {
+    if (selectedSubunit === 'All') return [];
     const ids = subunitToChainIds.get(selectedSubunit);
     if (!ids) return [];
     return Array.from(ids);
@@ -2021,6 +2028,11 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
     } = useSubunitState();
     const [chainInfoAlignedTo, setChainInfoAlignedTo] = useState<ChainInfo>({ chainLabels: new Map() });
     const [chainInfoAligned, setChainInfoAligned] = useState<ChainInfo>({ chainLabels: new Map() });
+    const [subunitOverridesAlignedTo, setSubunitOverridesAlignedTo] = useState<SubunitOverrides>({});
+    const [subunitOverridesAligned, setSubunitOverridesAligned] = useState<SubunitOverrides>({});
+    const [subunitEvidenceAlignedTo, setSubunitEvidenceAlignedTo] = useState<SubunitEvidence[]>([]);
+    const [subunitEvidenceAligned, setSubunitEvidenceAligned] = useState<SubunitEvidence[]>([]);
+    const [subunitLoading, setSubunitLoading] = useState({ alignedTo: false, aligned: false });
     const alignedToSelections = useChainSelections();
     const alignedSelections = useChainSelections();
     const [slotAlignedTo, slotAlignedTo2, slotAlignedTo3] = alignedToSelections.slots;
@@ -3979,6 +3991,7 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
         async (e: React.ChangeEvent<HTMLInputElement>, mode: string) => {
             const file = e.target.files?.[0];
             if (!file) return;
+            let loadingKey: 'alignedTo' | 'aligned' | undefined;
             try {
                 if (!isCifLikeFilename(file.name)) {
                     alert(`Unsupported file type for '${file.name}'. Please choose a CIF/mmCIF file (.cif or .mmcif).`);
@@ -3995,16 +4008,23 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
                 }
                 // Use the ref for alignmentData to avoid async state issues
                 const alignmentData = mode === Aligned ? alignmentDataRef.current : undefined;
+                loadingKey = mode === AlignedTo ? 'alignedTo' : mode === Aligned ? 'aligned' : undefined;
+                if (loadingKey) setSubunitLoading(previous => ({ ...previous, [loadingKey!]: true }));
                 const loaded = await loadMoleculeIntoViewers(file, mode, alignmentData, [], [], {
                     hideInRightViewerByDefault: true,
                 });
                 if (!loaded) {
                     alert(`Could not load '${file.name}'. Please ensure it is a valid CIF/mmCIF structure file.`);
+                } else if (mode === AlignedTo) {
+                    setSubunitOverridesAlignedTo({});
+                } else if (mode === Aligned) {
+                    setSubunitOverridesAligned({});
                 }
             } catch (err) {
                 console.error(`[Load File] Failed to load ${file.name}.`, err);
                 alert(`Could not load '${file.name}'. Please ensure it is a valid CIF/mmCIF structure file.`);
             } finally {
+                if (loadingKey) setSubunitLoading(previous => ({ ...previous, [loadingKey!]: false }));
                 e.target.value = '';
             }
         },
@@ -4403,7 +4423,9 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
         onUniprotAccessionsDiscovered,
         showUniprotAccessionInChainLabelsA,
         alignedToChainToUniProtOverride,
-        alignedToChainToMoleculeOverride
+        alignedToChainToMoleculeOverride,
+        subunitOverridesAlignedTo,
+        setSubunitEvidenceAlignedTo
     );
     useUpdateChainInfo(
         viewerB.ref,
@@ -4417,7 +4439,9 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
         onUniprotAccessionsDiscovered,
         showUniprotAccessionInChainLabelsB,
         alignedChainToUniProtOverride,
-        alignedChainToMoleculeOverride
+        alignedChainToMoleculeOverride,
+        subunitOverridesAligned,
+        setSubunitEvidenceAligned
     );
 
     // Match the source structure before writing to either dataset's shared slots.
@@ -7452,6 +7476,10 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
                 : null,
         },
             uiState: {
+            subunitOverrides: {
+                alignedTo: serializeSubunitOverrides(subunitOverridesAlignedTo),
+                aligned: serializeSubunitOverrides(subunitOverridesAligned),
+            },
             zoom: {
                 extraRadius: zoomExtraRadiusA,
                 minRadius: zoomMinRadiusA,
@@ -7808,6 +7836,10 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
                     aligned: chainFinderQueryAligned,
                 },
                 movie: { open: isMovieOpen, stops: moviePlans, exportSettings: movieExportSettings },
+                subunitOverrides: {
+                    alignedTo: serializeSubunitOverrides(subunitOverridesAlignedTo),
+                    aligned: serializeSubunitOverrides(subunitOverridesAligned),
+                },
                 colorThemesByMode: {
                     alignedTo: {
                         selectedThemeName: selectedColorThemeByMode.AlignedTo,
@@ -7941,6 +7973,8 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
                 loadedAny = true;
             }
             const uiState = session?.uiState as SessionUiState | undefined;
+            setSubunitOverridesAlignedTo(restoreSubunitOverrides(uiState?.subunitOverrides?.alignedTo));
+            setSubunitOverridesAligned(restoreSubunitOverrides(uiState?.subunitOverrides?.aligned));
             if (uiState?.colorThemesByMode) {
                 const isValidPersistedTheme = (theme: any): theme is PersistedColorTheme =>
                     typeof theme?.value === 'string'
@@ -8062,8 +8096,17 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
             };
             const restoredExtraResiduesAlignedTo = restoreExtraResidues(uiState?.selections?.alignedTo);
             const restoredExtraResiduesAligned = restoreExtraResidues(uiState?.selections?.aligned);
+            const restoreSubunit = (value: unknown) => {
+                if (value === undefined || value === 'All') return 'All';
+                if (value === 'Large' || value === 'Small' || value === 'Other') return value;
+                console.warn('Invalid subunit selection in session:', value);
+                return 'All';
+            };
+            const restoredSubunitAlignedTo = restoreSubunit(uiState?.selections?.alignedTo?.subunit);
+            const restoredSubunitAligned = restoreSubunit(uiState?.selections?.aligned?.subunit);
+            setSelectedSubunitAlignedTo(restoredSubunitAlignedTo);
+            setSelectedSubunitAligned(restoredSubunitAligned);
             if (uiState?.selections?.alignedTo) {
-                if (typeof uiState.selections.alignedTo.subunit === 'string') setSelectedSubunitAlignedTo(uiState.selections.alignedTo.subunit as any);
                 if (typeof uiState.selections.alignedTo.chainId === 'string') setSelectedChainIdAlignedTo(uiState.selections.alignedTo.chainId);
                 if (typeof uiState.selections.alignedTo.chainId2 === 'string') setSelectedChainIdAlignedTo2(uiState.selections.alignedTo.chainId2);
                 if (typeof (uiState.selections.alignedTo as any).chainId3 === 'string') setSelectedChainIdAlignedTo3((uiState.selections.alignedTo as any).chainId3);
@@ -8091,7 +8134,6 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
                 }
             }
             if (uiState?.selections?.aligned) {
-                if (typeof uiState.selections.aligned.subunit === 'string') setSelectedSubunitAligned(uiState.selections.aligned.subunit as any);
                 if (typeof uiState.selections.aligned.chainId === 'string') setSelectedChainIdAligned(uiState.selections.aligned.chainId);
                 if (typeof uiState.selections.aligned.chainId2 === 'string') setSelectedChainIdAligned2(uiState.selections.aligned.chainId2);
                 if (typeof (uiState.selections.aligned as any).chainId3 === 'string') setSelectedChainIdAligned3((uiState.selections.aligned as any).chainId3);
@@ -8202,6 +8244,16 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
                 if (typeof uiState.inspectByViewer.viewerB.aligned.subunit === 'boolean') {
                     setSubunitInspectOnBAligned(uiState.inspectByViewer.viewerB.aligned.subunit);
                 }
+            }
+            if (restoredSubunitAlignedTo === 'All') {
+                setSubunitHighlightOnAlignedTo(false);
+                setSubunitInspectOnAAlignedTo(false);
+                setSubunitInspectOnBAlignedTo(false);
+            }
+            if (restoredSubunitAligned === 'All') {
+                setSubunitHighlightOnAligned(false);
+                setSubunitInspectOnAAligned(false);
+                setSubunitInspectOnBAligned(false);
             }
             if (uiState?.fogByViewer?.viewerA) {
                 const fogUiA = uiState.fogByViewer.viewerA;
@@ -8444,6 +8496,20 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
 
     // Initialize session load modal with the callback
     const { handleLoadSession, handleLoadAllSession, SessionLoadModal } = useSessionLoadModal(onSessionLoaded);
+
+    const subunitReview = (dataset: 'AlignedTo' | 'Aligned') => {
+        const alignedTo = dataset === 'AlignedTo';
+        const update = alignedTo ? setSubunitOverridesAlignedTo : setSubunitOverridesAligned;
+        return <SubunitReview dataset={dataset}
+            evidence={alignedTo ? subunitEvidenceAlignedTo : subunitEvidenceAligned}
+            disabled={isComparisonMovieRunning || (alignedTo ? subunitLoading.alignedTo : subunitLoading.aligned)}
+            onChange={(chainId, assignment) => update(previous => {
+                const next = { ...previous };
+                if (assignment) Object.defineProperty(next, chainId, { value: assignment, enumerable: true, configurable: true, writable: true });
+                else delete next[chainId];
+                return next;
+            })} />;
+    };
 
     // Return the main app component.
     return (
@@ -8792,6 +8858,7 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
                                     onSubunitZoom: subunitZoomAAlignedTo.handleButtonClick,
                                     subunitZoomDisabled: selectedSubunitChainIdsAlignedTo.length === 0,
                                     subunitToChainIds: subunitToChainIdsAlignedTo,
+                                    subunitReview: subunitReview('AlignedTo'),
                                     chainInfo: chainInfoAlignedTo,
                                     chainColorsById: chainColorsByMode.AlignedTo,
                                     onChainColorChange: (chainId: string, color: string) => updateChainColorInTheme(getCurrentColorThemeNameForMode('AlignedTo'), chainId, color),
@@ -8981,6 +9048,7 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
                                     onSubunitZoom: subunitZoomAAligned.handleButtonClick,
                                     subunitZoomDisabled: selectedSubunitChainIdsAligned.length === 0,
                                     subunitToChainIds: subunitToChainIdsAligned,
+                                    subunitReview: subunitReview('Aligned'),
                                     chainInfo: chainInfoAligned,
                                     chainColorsById: chainColorsByMode.Aligned,
                                     onChainColorChange: (chainId: string, color: string) => updateChainColorInTheme(getCurrentColorThemeNameForMode('Aligned'), chainId, color),
@@ -9276,6 +9344,7 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
                                     onSubunitZoom: subunitZoomBAlignedTo.handleButtonClick,
                                     subunitZoomDisabled: selectedSubunitChainIdsAlignedTo.length === 0,
                                     subunitToChainIds: subunitToChainIdsAlignedTo,
+                                    subunitReview: subunitReview('AlignedTo'),
                                     chainInfo: chainInfoAlignedTo,
                                     chainColorsById: chainColorsByMode.AlignedTo,
                                     onChainColorChange: (chainId: string, color: string) => updateChainColorInTheme(getCurrentColorThemeNameForMode('AlignedTo'), chainId, color),
@@ -9465,6 +9534,7 @@ const App: React.FC<AppProps> = ({ testForceIsMoleculeAlignedLoaded }) => {
                                     onSubunitZoom: subunitZoomBAligned.handleButtonClick,
                                     subunitZoomDisabled: selectedSubunitChainIdsAligned.length === 0,
                                     subunitToChainIds: subunitToChainIdsAligned,
+                                    subunitReview: subunitReview('Aligned'),
                                     chainInfo: chainInfoAligned,
                                     chainColorsById: chainColorsByMode.Aligned,
                                     onChainColorChange: (chainId: string, color: string) => updateChainColorInTheme(getCurrentColorThemeNameForMode('Aligned'), chainId, color),

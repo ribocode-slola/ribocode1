@@ -103,6 +103,7 @@ export interface LoadDataRowPropsInput {
 	onSubunitZoom: () => void;
 	subunitZoomDisabled: boolean;
 	subunitToChainIds: any;
+	subunitReview?: React.ReactNode;
 	chainInfo: any;
 	chainColorsById?: Map<string, string>;
 	onChainColorChange?: (chainId: string, color: string) => void;
@@ -298,6 +299,7 @@ export function getLoadDataRowProps({
 	onSubunitZoom,
 	subunitZoomDisabled,
 	subunitToChainIds,
+	subunitReview,
 	chainInfo,
 	chainColorsById,
 	onChainColorChange,
@@ -597,6 +599,7 @@ export function getLoadDataRowProps({
 		colorsInputRef: colorsFile?.inputRef,
 		onColorsFileChange: colorsFile?.handleFileChange,
 		selectedSubunit,
+		subunitReview,
 		onSelectSubunit: setSelectedSubunit,
 		subunitZoomLabel,
 		onSubunitHighlight,
@@ -1258,6 +1261,7 @@ const ViewerColumn: React.FC<ViewerColumnProps> = ({
 				   <div className="load-data-controls" id={`${activeSelectZoomIdPrefix}-select-zoom-controls`}>
 					   <SelectZoomControls
 						   subunitToChainIds={activeLoadProps.subunitToChainIds}
+						   subunitReview={activeLoadProps.subunitReview}
 						   selectedSubunit={activeLoadProps.selectedSubunit}
 						   onSelectSubunit={activeLoadProps.onSelectSubunit}
 						   subunitSelectDisabled={activeLoadProps.subunitSelectDisabled}

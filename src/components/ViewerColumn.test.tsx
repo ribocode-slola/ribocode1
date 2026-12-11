@@ -267,6 +267,8 @@ describe('ViewerColumn', () => {
         const onResidueInspect = vi.fn();
         const loadDataRowPropsWithInspect = {
             ...loadDataRowProps,
+            selectedSubunit: 'Large',
+            subunitToChainIds: new Map([['Large', new Set(['A'])]]),
             chainInfo: { chainLabels: new Map([['A', 'Chain A']]) },
             selectedChainId: 'A',
             selectedResidueIds: ['1'],
