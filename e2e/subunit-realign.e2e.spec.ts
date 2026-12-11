@@ -66,6 +66,8 @@ test('Align Subunits button enables and remains available for repeated pairs', a
   await page.click('#viewer-column-B-select-zoom-controls-toggle-btn');
   await page.click('#viewer-column-A-alignedto-subunit-controls-toggle-btn');
   await page.click('#viewer-column-B-aligned-subunit-controls-toggle-btn');
+  await expect(page.locator('#viewer-column-A').getByText(/^Review AlignedTo subunit assignments/)).toBeVisible();
+  await expect(page.locator('#viewer-column-B').getByText(/^Review Aligned subunit assignments/)).toBeVisible();
   await page.click('#viewer-column-A-alignedto-chain-controls-toggle-btn');
   await page.click('#viewer-column-B-aligned-chain-controls-toggle-btn');
   await page.click('#viewer-column-A-alignedto-select-chain-controls-toggle-btn');

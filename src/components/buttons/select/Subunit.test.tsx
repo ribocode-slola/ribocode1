@@ -12,10 +12,9 @@ import { vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import SubunitSelectButton from './Subunit';
-import { RibosomeSubunitTypes, RibosomeSubunitType } from '../../../utils/subunit';
 
 describe('SubunitSelectButton', () => {
-    it('renders with default label and all subunit options', () => {
+    it('renders the placeholder and only selectable subunits', () => {
         const { getByLabelText, getByText } = render(
                 <SubunitSelectButton
                     disabled={false}
@@ -25,9 +24,19 @@ describe('SubunitSelectButton', () => {
                 />
         );
         expect(getByLabelText('Select')).toBeInTheDocument();
-        RibosomeSubunitTypes.forEach(opt => {
+        ['Large', 'Small', 'Other'].forEach(opt => {
             expect(getByText(opt)).toBeInTheDocument();
         });
+        expect(getByLabelText('Select')).toHaveValue('');
+        expect(getByText('Select a subunit...')).toBeDisabled();
+        expect(getByLabelText('Select').querySelector('option[value="All"]')).toBeNull();
+    });
+
+    it('displays the placeholder for the legacy All value', () => {
+        const { getByLabelText } = render(
+            <SubunitSelectButton disabled={false} selectedSubunit="All" onSelect={() => {}} id="legacy-select" />
+        );
+        expect(getByLabelText('Select')).toHaveValue('');
     });
 
     it('renders with custom label', () => {

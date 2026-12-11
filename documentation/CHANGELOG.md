@@ -1,6 +1,12 @@
 # Change Log
 A chronological version based list of changes.
 
+## [Unreleased]
+
+- Add search to subunit assignment reviews, filtering chains by ID, assignment or evidence without changing overrides.
+- Replace the Subunit Controls' All option with an unselected placeholder. Subunit actions require a selection; older All sessions restore without a subunit selection or whole-structure subunit highlight/inspection.
+- Infer ribosome subunits from explicit rRNA, ribosomal protein and available UniProt family annotations instead of chain-ID prefixes. Keep ambiguous chains in Other, provide assignment evidence and manual overrides, and save overrides with sessions.
+
 ## [v0.30.0]
 
 - Add movie export resolution presets: Standard (720 × 392), High (1440 × 784) and Very high (2160 × 1176), rendered at native resolution with scaled headers. Add 12 / 24 fps export choices without changing preview or stop durations. Settings persist through panel closing and session save/load; older sessions retain Standard / 12 fps defaults.

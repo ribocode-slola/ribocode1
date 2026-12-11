@@ -136,6 +136,39 @@ describe('LoadDataRow', () => {
         expect(screen.getByText('Residue 1')).toBeInTheDocument();
     });
 
+    it('places the review panel after the subunit actions and hides it with the controls', () => {
+        render(<LoadDataRow {...baseProps} isLoaded={true} subunitReview={<div>Review assignments</div>} />);
+        expect(screen.queryByText('Review assignments')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByText('Show Subunit Controls'));
+        const review = screen.getByText('Review assignments');
+        const inspect = document.getElementById('test-viewer-a-inspect-subunit-btn');
+        const chainToggle = document.getElementById('test-viewer-a-chain-controls-toggle-btn');
+        expect(inspect).not.toBeNull();
+        expect(inspect!.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(review.compareDocumentPosition(chainToggle!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        fireEvent.click(screen.getByText('Hide Subunit Controls'));
+        expect(screen.queryByText('Review assignments')).not.toBeInTheDocument();
+    });
+
+    it('disables subunit actions with no selection without filtering chains', () => {
+        const { rerender } = render(<LoadDataRow {...baseProps} isLoaded={true} />);
+        fireEvent.click(screen.getByText('Show Subunit Controls'));
+        const selector = document.getElementById('test-viewer-a-subunit-select');
+        expect(selector).toHaveValue('');
+        expect(selector).toHaveAttribute('title', 'Choose a subunit selection.');
+        for (const action of ['zoom', 'highlight', 'inspect']) {
+            expect(document.getElementById(`test-viewer-a-${action}-subunit-btn`)).toBeDisabled();
+        }
+        fireEvent.click(screen.getByText('Show Chain Controls'));
+        fireEvent.click(screen.getByText('Show Select 1'));
+        expect(screen.getByText('Chain A')).toBeInTheDocument();
+        expect(screen.getByText('Chain B')).toBeInTheDocument();
+        rerender(<LoadDataRow {...baseProps} isLoaded={true} selectedSubunit="Large" />);
+        for (const action of ['zoom', 'highlight', 'inspect']) {
+            expect(document.getElementById(`test-viewer-a-${action}-subunit-btn`)).not.toBeDisabled();
+        }
+    });
+
     it('shows residue type counts in representation controls when residue-type mode is active', () => {
         render(
             <LoadDataRow
@@ -571,18 +604,18 @@ describe('LoadDataRow', () => {
     });
 
     it('calls subunit/chain/residue basic highlight, inspect, and zoom handlers when buttons are clicked', () => {
-        render(<LoadDataRow {...baseProps} isLoaded={true} />);
+        render(<LoadDataRow {...baseProps} isLoaded={true} selectedSubunit="Large" subunitZoomLabel="Large" />);
         fireEvent.click(screen.getByText('Show Subunit Controls'));
         fireEvent.click(screen.getByText('Show Chain Controls'));
         fireEvent.click(screen.getByText('Show Select 1'));
         fireEvent.click(screen.getByText('Show Residue Controls'));
         expect(document.getElementById('test-viewer-a-subunit-select')).toHaveAttribute(
             'title',
-            'Choose the active subunit selection, currently set to All.'
+            'Choose the active subunit selection, currently set to Large.'
         );
         expect(document.getElementById('test-viewer-a-zoom-subunit-btn')).toHaveAttribute(
             'title',
-            'Zoom to current subunit selection (All).'
+            'Zoom to current subunit selection (Large).'
         );
         expect(document.getElementById('test-viewer-a-highlight-subunit-btn')).toHaveAttribute(
             'title',

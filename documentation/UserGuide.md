@@ -432,6 +432,12 @@ Next, the user can do several things:
 * If a residue is selected then residue `Zoom`, `Highlight` and `Inspect` controls become actionable.
 * If chains are selected for both `AlignedTo` and `Aligned` molecules, the `Align Chains` button can be actioned to apply chain-based re-alignment. If actioned, the `Aligned` viewer camera is set to match with the `AlignedTo` viewer camera (zoom, pan target, and orientation) so both viewers show the same viewpoint respectively.
 
+### Reviewing subunit assignments
+
+Ribocode infers Large and Small subunit membership from ribosomal protein and rRNA descriptions and, when available, UniProt ribosomal protein family mappings. Chain-ID prefixes alone are not reliable indicators. Some rRNAs, proteins, associated factors and conflicting annotations cannot be classified confidently; these remain in `Other`, which also acts as the unassigned bucket. The L41 / eL41 location exception is left for review. Inferences are not guaranteed to be biologically correct.
+
+Open `Show Select and Zoom Controls`, then `Show Subunit Controls`, and expand `Review AlignedTo subunit assignments` or `Review Aligned subunit assignments` to see each chain's automatic assignment and evidence. Use the search box to filter by chain, assignment or evidence; clearing it shows all chains again without changing their assignments. The other / unassigned count always covers the entire dataset. Choose Large, Small or Other to override an individual chain; choose `Automatic` to remove its override. The assignments are shared between the two viewers for the same dataset and determine subunit selection, chain filtering, zoom, highlighting, inspection and alignment. Select Large, Small or Other to enable subunit actions; until then, all chains remain available in Chain Controls. Older sessions with the former All selection open with no subunit selected, and any whole-structure subunit highlight or inspection is turned off. Review the chains before using `Align Subunits`. Overrides are saved by both Save and Save All, and reset when a file is loaded into that dataset. Sessions saved before this feature have no overrides and use automatic inference.
+
 ### Re-align implementation note
 
 - Chain re-alignment now prefers an in-place transform of the currently loaded aligned structures for faster iteration.

@@ -166,6 +166,8 @@ const getDimOpacityTooltip = (dimUnselected: boolean): string =>
 const getSubunitSelectTooltip = (disabled: boolean, selectedSubunit: RibosomeSubunitType): string =>
     disabled
         ? 'Disabled until subunit selection is available for the loaded dataset.'
+        : selectedSubunit === 'All'
+        ? 'Choose a subunit selection.'
         : `Choose the active subunit selection, currently set to ${selectedSubunit}.`;
 
 const getSubunitZoomTooltip = (disabled: boolean, subunitZoomLabel: string): string =>
@@ -392,6 +394,7 @@ interface LoadDataRowProps {
     removeResidueThemeDisabled?: boolean;
     // Subunit selection
     subunitToChainIds: Map<string, Set<string>>;
+    subunitReview?: React.ReactNode;
     selectedSubunit: RibosomeSubunitType;
     onSelectSubunit: (subunit: RibosomeSubunitType) => void;
     subunitSelectDisabled: boolean;
@@ -545,6 +548,7 @@ interface LoadDataRowProps {
 
     export interface SelectZoomControlsProps {
         subunitToChainIds: Map<string, Set<string>>;
+        subunitReview?: React.ReactNode;
         selectedSubunit: RibosomeSubunitType;
         onSelectSubunit: (subunit: RibosomeSubunitType) => void;
         subunitSelectDisabled: boolean;
@@ -689,6 +693,7 @@ interface LoadDataRowProps {
 
     export const SelectZoomControls: React.FC<SelectZoomControlsProps> = ({
         subunitToChainIds,
+        subunitReview,
         selectedSubunit,
         onSelectSubunit,
         subunitSelectDisabled,
@@ -1363,9 +1368,9 @@ interface LoadDataRowProps {
                         <div className="load-data-control-row" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: 12 }}>
                             <button
                                 onClick={onSubunitZoom}
-                                disabled={subunitZoomDisabled}
-                                aria-label={`Zoom (${subunitZoomLabel})`}
-                                title={getSubunitZoomTooltip(subunitZoomDisabled, subunitZoomLabel)}
+                                disabled={selectedSubunit === 'All' || subunitZoomDisabled}
+                                aria-label={selectedSubunit === 'All' ? 'Zoom (no subunit selected)' : `Zoom (${subunitZoomLabel})`}
+                                title={getSubunitZoomTooltip(selectedSubunit === 'All' || subunitZoomDisabled, subunitZoomLabel)}
                                 className="msp-btn msp-form-control"
                                 id={`${idPrefix}-zoom-subunit-btn`}
                             >
@@ -1373,9 +1378,9 @@ interface LoadDataRowProps {
                             </button>
                             <button
                                 onClick={onSubunitHighlight}
-                                disabled={subunitHighlightDisabled}
+                                disabled={selectedSubunit === 'All' || subunitHighlightDisabled}
                                 aria-pressed={subunitHighlightOn}
-                                title={getSubunitHighlightTooltip(subunitHighlightDisabled, subunitHighlightOn)}
+                                title={getSubunitHighlightTooltip(selectedSubunit === 'All' || subunitHighlightDisabled, subunitHighlightOn)}
                                 className="msp-btn msp-form-control"
                                 id={`${idPrefix}-highlight-subunit-btn`}
                             >
@@ -1383,15 +1388,16 @@ interface LoadDataRowProps {
                             </button>
                             <button
                                 onClick={onSubunitInspect}
-                                disabled={subunitInspectDisabled}
+                                disabled={selectedSubunit === 'All' || subunitInspectDisabled}
                                 aria-pressed={subunitInspectOn}
-                                title={getSubunitInspectTooltip(subunitInspectDisabled, subunitInspectOn)}
+                                title={getSubunitInspectTooltip(selectedSubunit === 'All' || subunitInspectDisabled, subunitInspectOn)}
                                 className="msp-btn msp-form-control"
                                 id={`${idPrefix}-inspect-subunit-btn`}
                             >
                                 Inspect: {subunitInspectOn ? 'On' : 'Off'}
                             </button>
                         </div>
+                        {subunitReview && <div className="load-data-control-row" style={{ marginLeft: 12 }}>{subunitReview}</div>}
                     </>
                 )}
 
@@ -2018,6 +2024,7 @@ const LoadDataRow: React.FC<LoadDataRowProps> = ({
     onRemoveResidueTheme,
     removeResidueThemeDisabled,
     subunitToChainIds,
+    subunitReview,
     selectedSubunit,
     onSelectSubunit,
     subunitSelectDisabled,
@@ -2552,6 +2559,7 @@ const LoadDataRow: React.FC<LoadDataRowProps> = ({
             {showSelectZoomControls && (
                     <SelectZoomControls
                         subunitToChainIds={subunitToChainIds}
+                        subunitReview={subunitReview}
                         selectedSubunit={selectedSubunit}
                         onSelectSubunit={onSelectSubunit}
                         subunitSelectDisabled={subunitSelectDisabled}
